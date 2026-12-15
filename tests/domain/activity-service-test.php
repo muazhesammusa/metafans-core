@@ -107,3 +107,28 @@ phase4_assert($perf_gateway->friend_calls===1,'request-local friendship policy c
 phase4_assert($perf_gateway->moderate_calls===1,'request-local moderation policy cache removes repeated capability lookups');
 
 echo "PASS MetaFans Phase 4 activity/privacy service contract\n";
+
+// Native adapter characterization: a moderator edit must never replace the
+// original author, group, type, visibility-related native flags or timestamp.
+require_once dirname( __DIR__, 2 ) . '/src/Infrastructure/BuddyPress/BuddyPressActivityGateway.php';
+class BP_Activity_Activity {
+	public int $id;
+	public int $user_id = 10;
+	public string $component = 'groups';
+	public string $type = 'activity_update';
+	public int $item_id = 77;
+	public int $secondary_item_id = 8;
+	public string $action = 'Original action';
+	public string $primary_link = 'https://example.test/activity/100';
+	public string $date_recorded = '2026-01-01 00:00:00';
+	public int $hide_sitewide = 1;
+	public int $is_spam = 0;
+	public function __construct( int $id ) { $this->id = $id === 100 ? $id : 0; }
+}
+function bp_activity_add( array $args ) { $GLOBALS['mf_native_update_args'] = $args; return $args['id']; }
+$adapter = new \METAFANSCORE\Infrastructure\BuddyPress\BuddyPressActivityGateway();
+phase4_assert( 100 === $adapter->update_existing( 100, 99, 'Edited', '', 0 ), 'native edit succeeds with absent form component' );
+$args = $GLOBALS['mf_native_update_args'];
+phase4_assert( $args['user_id'] === 10 && $args['component'] === 'groups' && $args['item_id'] === 77 && $args['secondary_item_id'] === 8 && $args['type'] === 'activity_update', 'native edit preserves original ownership and destination' );
+phase4_assert( $args['hide_sitewide'] === 1 && $args['is_spam'] === 0 && $args['recorded_time'] === '2026-01-01 00:00:00' && $args['action'] === 'Original action' && $args['primary_link'] === 'https://example.test/activity/100' && $args['content'] === 'Edited', 'native edit preserves existing metadata and changes content only' );
+phase4_assert( 0 === $adapter->update_existing( 404, 99, 'Missing', '', 0 ), 'native edit fails closed for missing activity' );

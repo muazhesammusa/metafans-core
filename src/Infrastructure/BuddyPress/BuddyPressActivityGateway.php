@@ -99,14 +99,27 @@ final class BuddyPressActivityGateway implements ActivityGateway {
 		if ( ! function_exists( 'bp_activity_add' ) ) {
 			return 0;
 		}
+		$activity = $this->find( $activity_id );
+		if ( ! $activity ) {
+			return 0;
+		}
+
+		// The actor and submitted destination are authorization inputs, not
+		// ownership or routing changes to an already persisted activity.
 		$id = (int) bp_activity_add(
 			array(
-				'id'        => $activity_id,
-				'user_id'   => $actor_id,
-				'content'   => $content,
-				'component' => $component ?: false,
-				'type'      => 'activity_update',
-				'item_id'   => $item_id ?: false,
+				'id'                => $activity_id,
+				'user_id'           => (int) $activity->user_id,
+				'content'           => $content,
+				'component'         => $activity->component,
+				'type'              => $activity->type,
+				'item_id'           => $activity->item_id,
+				'secondary_item_id' => $activity->secondary_item_id,
+				'action'            => $activity->action,
+				'primary_link'      => $activity->primary_link,
+				'recorded_time'     => $activity->date_recorded,
+				'hide_sitewide'     => $activity->hide_sitewide,
+				'is_spam'           => $activity->is_spam,
 			)
 		);
 		unset( $this->activity_cache[ $activity_id ] );

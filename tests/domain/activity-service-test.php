@@ -73,6 +73,19 @@ $gateway->native_denied=array();
 $visible=$query->search_visible('anything',10,0,20);
 phase4_assert(count($visible)===1 && (int)$visible[0]->id===101,'search returns only viewer-visible rows');
 
+$tag_gateway = new ActivityGatewayStub();
+foreach ( array( '<a href="?hashtag=topic">#Topic</a>', '#TopicExtra', '#topic', '#topic', 'No hashtag' ) as $index => $content ) {
+    $id = 200 + $index;
+    $tag_gateway->activities[$id] = (object) array( 'id' => $id, 'user_id' => 10, 'content' => $content );
+    $tag_gateway->meta[$id]['activity_accessibility'] = 203 === $id ? 'onlyme' : 'public';
+}
+$tag_query = new ActivityQueryService( $tag_gateway, new ActivityPrivacyService( $tag_gateway ) );
+$tag_results = $tag_query->search_visible( '#topic', 10, 0, 20, true );
+phase4_assert( array_map( static fn( $activity ) => $activity->id, $tag_results ) === array( 200, 202 ), 'hashtag search matches exact case-insensitive text and excludes private or prefix-only matches' );
+$tag_results = $tag_query->search_visible( '#topic', 1, 1, 20, true );
+phase4_assert( count( $tag_results ) === 1 && 202 === $tag_results[0]->id, 'hashtag page offset applies after exact matching and privacy filtering' );
+
+
 $result=$mutations->upsert(10,array('activity_id'=>100,'content'=>'edited','visibility'=>'public'));
 phase4_assert($result->is_success() && $gateway->activities[100]->content==='edited','owner edits through activity service');
 $result=$mutations->upsert(20,array('activity_id'=>100,'content'=>'attack'));

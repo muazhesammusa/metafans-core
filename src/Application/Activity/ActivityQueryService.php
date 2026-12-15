@@ -36,7 +36,7 @@ final class ActivityQueryService {
 		return $this->privacy->filter_visible( $this->gateway->query( $args ), $viewer_id );
 	}
 
-	public function search_visible( string $search_terms, int $limit = 10, int $offset = 0, int $viewer_id = 0 ): array {
+	public function search_visible( string $search_terms, int $limit = 10, int $offset = 0, int $viewer_id = 0, bool $exact_hashtag = false ): array {
 		$search_terms = trim( strip_tags( $search_terms ) );
 		$limit        = min( self::MAX_PAGE_SIZE, max( 1, $limit ) );
 		$offset       = max( 0, $offset );
@@ -53,7 +53,15 @@ final class ActivityQueryService {
 			if ( ! $activities ) {
 				break;
 			}
-			$visible = array_merge( $visible, $this->privacy->filter_visible( $activities, $viewer_id ) );
+			$matches = $this->privacy->filter_visible( $activities, $viewer_id );
+			if ( $exact_hashtag ) {
+				$pattern = '/#' . preg_quote( ltrim( $search_terms, '#' ), '/' ) . '(?![A-Za-z0-9_])/i';
+				$matches = array_filter( $matches, static function ( $activity ) use ( $pattern ) {
+					$content = html_entity_decode( strip_tags( (string) ( $activity->content ?? '' ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+					return 1 === preg_match( $pattern, $content );
+				} );
+			}
+			$visible = array_merge( $visible, $matches );
 			if ( count( $activities ) < $per_page ) {
 				break;
 			}
